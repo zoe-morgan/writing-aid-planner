@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Writing aid weight planner</title>
+<meta name="claude:search" content="A project page with a small working tool for planning weights in a 3D-printed writing aid. A person fills eight pockets with nuts, sees the added weight and balance, and logs how each trial went. Bold blue page with an orange cartridge drawing, a short silent video of the aid, the story of why and how it was made, and short answers about the maker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1024);--ink:light-dark(#10142a,#eef0fb);--soft:light-dark(#50567a,#b3b9dc);--line:light-dark(#c9cee6,#38406b);--blue:#1b45c4;--orange:#ff8a1f;--field:light-dark(#fff1e2,#2a1c10);--tint:light-dark(#edf1ff,#151c3d);--link:light-dark(#1b45c4,#a5b8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px)}h3{font-size:21px}p{margin:0;max-width:66ch}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+button,input,select{font:inherit;color:inherit}button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:none;padding:8px 16px;font-weight:500;cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+img{max-width:100%;height:auto;display:block;background:#fff;border-radius:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--blue);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(34px,4.6vw,52px)}.hero p{margin-top:18px}.who{font-weight:500;margin:0 0 16px!important}
+.nums{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:26px}.nums b{display:block;font:600 40px/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#ring{width:100%;max-width:470px;margin:auto;display:block;touch-action:manipulation}
+.pocket{cursor:pointer}.pocket:focus{outline:none}.pocket:focus-visible .hex,.pocket.on .hex{stroke:#fff;stroke-width:5}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.hero button{border-color:#fff;color:#fff}.hero button.main{background:var(--orange);border-color:var(--orange);color:#1c0f00}
+.hero label{display:flex;gap:10px;align-items:center;min-height:44px}.hero input[type=checkbox]{width:20px;height:20px;accent-color:var(--orange)}
+.hero input[type=number]{width:88px;height:44px;border-radius:10px;border:1px solid #fff;background:#fff;color:#10142a;padding:0 10px}
+.fine{font-size:14px;opacity:.92}
+@media(max-width:820px){.hero .in{grid-template-columns:minmax(0,1fr)}#ring{max-width:360px}}
+</style>
+<header class="band hero"><div class="in">
+<div>
+<p class="who">Zoe Morgan, Johns Hopkins University</p>
+<h1>She asked for more weight. How much should we try next?</h1>
+<p>My team designed a weighted grip for someone whose hand tremor makes writing hard. Its cartridge has eight pockets for metal nuts. This planner shows what each filling adds, and keeps a record of what worked. <a href="#aid" style="color:inherit">See the aid and how we made it</a></p>
+<div class="nums" aria-live="polite"><div><b id="grams"></b>added weight, about</div><div><b id="count"></b>nuts</div><div><b id="bal"></b><span id="balnote"></span></div></div>
+<div class="ctl"><button class="main" id="add">Add a nut</button><button id="take">Take one out</button><button data-set="light">Light</button><button data-set="medium">Medium</button><button data-set="full">Full</button><button data-set="empty">Empty</button></div>
+<div class="ctl"><label><input type="checkbox" id="pair" checked> Fill opposite pockets together</label><label>One nut weighs <input type="number" id="nut" min="0.1" max="5" step="0.05" value="0.8"> g</label></div>
+<p class="fine">An M4 steel nut is about 0.8 g. Weigh yours for a better number. Up to 17 nuts per pocket is estimated from our drawing.</p>
+</div>
+<svg id="ring" viewBox="0 0 440 440" role="group" aria-label="End view of the weight cartridge with eight pockets"></svg>
+</div></header>
+
+<style>
+#log .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,64px)}
+form{display:grid;gap:16px;margin-top:20px}form label{display:grid;gap:6px;font-weight:500}
+form select,form input{height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;width:100%}
+form button,.undo{background:var(--blue);border-color:var(--blue);color:#fff}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row b{font:600 22px/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}.bar{height:14px;background:var(--tint);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
+.row small{font-size:14px;color:var(--soft);display:block;margin-top:6px;overflow-wrap:anywhere}#best{font:600 24px/1.25 Outfit,sans-serif;margin-bottom:8px}
+@media(max-width:820px){#log .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="log"><div class="in">
+<div><h2>Record each trial</h2><p style="margin-top:14px">Set the weight above, let the person write, then save what they say.</p>
+<form id="f">
+<label for="ctrl">How well could they control the pen?<select id="ctrl"><option value="5">5, very well</option><option value="4">4</option><option value="3" selected>3, somewhat</option><option value="2">2</option><option value="1">1, not at all</option></select></label>
+<label for="comf">How comfortable was it?<select id="comf"><option value="5">5, very comfortable</option><option value="4">4</option><option value="3" selected>3, okay</option><option value="2">2</option><option value="1">1, uncomfortable</option></select></label>
+<label for="note">What did they say?<input id="note" maxlength="140" autocomplete="off"></label>
+<button id="save"></button></form></div>
+<div><p id="best" aria-live="polite"></p><p class="fine" id="tag"></p><div id="rows"></div><div class="ctl"><button id="clear">Clear all trials</button><button id="undo" class="undo" hidden>Undo</button></div></div>
+</div></section>
+
+<style>
+.story{background:var(--field)}.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}.why p{margin-top:16px}
+video{width:100%;height:auto;display:block;border-radius:12px;background:#000}.early{grid-column:2;max-width:360px;margin-top:12px}.how{margin-top:clamp(40px,6vw,76px)}.how ol{list-style:none;margin:24px 0 40px;padding:0}.how li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:6px clamp(24px,5vw,72px);padding:18px 0;border-top:1px solid var(--line)}
+.pics{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:end}figure{margin:0}figcaption{font-size:14px;margin-top:10px;color:var(--soft)}
+@media(max-width:820px){.why,.how li,.pics{grid-template-columns:minmax(0,1fr)}.early{grid-column:1}}
+</style>
+<section class="band story" id="aid"><div class="in">
+<div class="why"><div><h2>Why we made the writing aid</h2>
+<p>Our design partner has a hand tremor and finds writing difficult. She had noticed that heavier pens were easier for her to control.</p>
+<p>We did not know how much weight would help, so we made a grip she could adjust. It is wider than a pen, so it needs a less tight hold, and it fits over ordinary pens, pencils and markers.</p></div>
+<figure><video id="clip" src="aid.mp4" poster="aid-poster.jpg" width="960" height="540" muted loop playsinline controls preload="metadata" aria-label="Silent video: hands press tape onto the end of the black 3D-printed grip, then shape purple Play-Doh around the marker in its other end"></video><figcaption>Our team securing the marker in the printed aid with tape and Play-Doh. Silent, 5 seconds.</figcaption></figure></div>
+<div class="how"><h2>How we made it</h2><ol>
+<li><h3>Chose one problem</h3><p>We brainstormed ideas in three areas of daily life, then chose to work on steadying the hand while writing.</p></li>
+<li><h3>Built a first version</h3><p>It guided the pen with a fixed point and a mechanical linkage. It did not reduce the shaking enough, our partner could not write with it, and she preferred our other idea.</p><figure class="early"><video src="first-version.mp4" poster="first-version-poster.jpg" width="720" height="860" muted loop playsinline controls preload="metadata" aria-label="Silent video: hands move a jointed cardboard arm on a Play-Doh base, with a pen held at one end"></video><figcaption>An early cardboard model of the linkage. Silent, 6 seconds.</figcaption></figure></li>
+<li><h3>Started again with weight</h3><p>We designed a grip 90 mm long and 48 mm wide with a removable cartridge inside. The cartridge has eight pockets that hold metal nuts.</p></li>
+<li><h3>Modeled and 3D-printed the parts</h3><p>There is a grip, a cartridge, an end cap and three inserts for different pen sizes. The cap locks with a quarter turn, so the aid needs no screws or electronics.</p></li>
+<li><h3>Tested it</h3><p>At first, we used tape and Play-Doh to keep the marker in its insert. We then fixed it so the marker holds on the inside. Our partner found this version more practical than the first and asked for more weight. That request led to the planner on this page.</p></li>
+</ol>
+<div class="pics"><figure><img src="section.png" width="972" height="369" alt="Cut-away drawing of the grip: blue outer grip, yellow pen insert, orange weight cartridge with nuts, purple end cap"><figcaption>Inside the aid. Nuts stack in the orange cartridge around the pen.</figcaption></figure>
+<figure><img src="components.png" width="972" height="580" alt="The printed parts: grip, cartridge, end cap, three pen inserts and a filler plug"><figcaption>The printed parts, including inserts for a pencil, a ballpoint and a marker.</figcaption></figure></div></div>
+</div></section>
+
+<style>
+.ans{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:14px clamp(24px,5vw,72px);padding:32px 0;border-top:1px solid var(--line)}.ans:first-of-type{border:0;padding-top:0}.ans p+p{margin-top:14px}.ans h2{font-size:clamp(24px,3vw,32px)}
+@media(max-width:820px){.ans{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="in">
+<div class="ans"><h2>What I built with AI</h2><div><p>I built this planner with Claude, using our team's drawings and test notes. Our partner had asked for more weight, and we needed a way to compare one amount with another. Claude suggested the planner and wrote the first version of the code.</p><p>What excites me most about AI is its potential to make learning and work more personalized, accessible and efficient. It can help people learn at their own pace, find gaps in their understanding and get guidance that adapts to them.</p><p>My biggest concern is becoming too dependent on AI without questioning what it produces. It can be wrong, reflect bias or put personal information at risk. In learning, people may get answers without developing the skills behind them. I want AI to strengthen critical thinking, not replace it.</p></div></div>
+<div class="ans"><h2>What I would bring</h2><div><p>My greatest strength is my ability to learn quickly, adapt and work through unfamiliar problems until I find a solution. I don't need to know how something works before I start. I'm comfortable researching, experimenting, asking questions and learning through trial and error.</p><p>In my first-year design course at Johns Hopkins, I designed, built and programmed an Arduino circuit with no previous experience in electronics. I learned how the components worked, fixed wiring problems and tested each part before adding it to the larger project.</p><p>I took the same approach in my software QA and data analytics internship, where I used SQL, software testing and R Shiny dashboards to investigate problems.</p></div></div>
+<div class="ans"><h2>Why OpenSesame</h2><div><p>OpenSesame brings together areas I want to explore throughout my career: software development, AI, data and human-centered problem-solving. I'm particularly interested in how AI can make learning more accessible, personalized and effective, rather than adding technology for its own sake.</p><p>My internship showed me how software is tested and used to generate insights. Now I want to be more involved in building it, learning from experienced engineers and contributing to real products.</p><p>After college, I hope to work as a software or systems engineer on AI, machine learning and intelligent applications. Eventually, I would like to help develop technology that improves how people learn, work and interact with information.</p></div></div>
+</div></section>
+
+<footer class="band" style="background:var(--blue);color:#fff;padding-block:28px"><div class="in"><p class="fine">The writing aid was designed by a three-person team in the First-Year Design Cornerstone at Johns Hopkins. This planner is a design aid, not medical advice.</p></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),MAX=17,KEY='aid-planner-1';
+const samples=[{g:12.8,c:2,m:4,n:'Still shaky',s:1},{g:25.6,c:3,m:4,n:'Better, try heavier',s:1},{g:44.8,c:4,m:3,n:'Easier to steer',s:1}];
+let st={p:[4,0,4,0,4,0,4,0],sel:0,nut:0.8,pair:true,log:samples},old=null;
+const ok=d=>d&&Array.isArray(d.p)&&d.p.length===8&&Array.isArray(d.log);
+try{const d=JSON.parse(localStorage.getItem(KEY));if(ok(d))st=d}catch{}
+const total=()=>st.p.reduce((a,b)=>a+b,0),grams=()=>total()*st.nut;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const balanced=()=>{let x=0,y=0;st.p.forEach((n,i)=>{x+=n*Math.cos(i*Math.PI/4);y+=n*Math.sin(i*Math.PI/4)});return Math.hypot(x,y)<1e-6};
+const hex=(x,y,r)=>Array.from({length:6},(_,k)=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ');
+function change(i,by){const t=st.pair?[i,(i+4)%8]:[i];t.forEach(k=>st.p[k]=Math.max(0,Math.min(MAX,st.p[k]+by)));st.sel=i;draw()}
+function draw(focus){
+  const ring=$('ring');
+  ring.innerHTML='<ellipse cx="228" cy="236" rx="204" ry="200" fill="#0f2c86"/><circle cx="220" cy="220" r="204" fill="#3f6bf0"/><circle cx="220" cy="220" r="178" fill="#b9560a"/><circle cx="217" cy="216" r="174" fill="#ff8a1f"/><circle cx="220" cy="220" r="62" fill="#7a3700"/><circle cx="220" cy="220" r="40" fill="#e9ecf5"/><circle cx="220" cy="220" r="10" fill="#10142a"/>'+
+  st.p.map((n,i)=>{const a=i*Math.PI/4-Math.PI/2,x=220+118*Math.cos(a),y=220+118*Math.sin(a);
+    return `<g class="pocket${i===st.sel?' on':''}" data-i="${i}" tabindex="0" role="button" aria-label="Pocket ${i+1}, ${n} of ${MAX} nuts. Add one"><polygon class="hex" points="${hex(x,y,37)}" fill="#6b2f00"/>${n?`<polygon points="${hex(x,y,31)}" fill="hsl(225 14% ${54+n*2}%)"/>`:''}<text x="${x}" y="${y+8}" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="24" fill="${n?'#10142a':'#ffd9b5'}">${n}</text></g>`}).join('');
+  if(focus!=null)ring.querySelector(`[data-i="${focus}"]`)?.focus();
+  $('grams').textContent=grams().toFixed(1)+' g';$('count').textContent=total();
+  $('bal').textContent=balanced()?'Even':'Uneven';$('balnote').textContent=balanced()?'weight around the pen':'one side is heavier';
+  $('pair').checked=st.pair;$('save').textContent=`Save trial at ${grams().toFixed(1)} g`;
+  const L=[...st.log].sort((a,b)=>a.g-b.g),samp=st.log.length&&st.log.every(t=>t.s);
+  const best=st.log.length?st.log.reduce((a,b)=>b.c>a.c||(b.c===a.c&&b.m>a.m)?b:a):null;
+  $('best').textContent=best?`Best control so far: ${best.g.toFixed(1)} g, rated ${best.c} out of 5`:'No trials saved yet';
+  $('tag').textContent=samp?'These are sample trials to show how the record works, not real test results.':(best?'Bars show how well the person could control the pen.':'Set a weight and save the first one.');
+  $('rows').innerHTML=L.map(t=>`<div class="row"><b>${t.g.toFixed(1)} g</b><div><div class="bar"><i style="width:${t.c*20}%"></i></div><small>Control ${t.c}, comfort ${t.m}${t.n?'. '+esc(t.n):''}${t.s?' (sample)':''}</small></div><button data-del="${st.log.indexOf(t)}" aria-label="Remove the ${t.g.toFixed(1)} gram trial">Remove</button></div>`).join('');
+  $('clear').hidden=!st.log.length;$('undo').hidden=!old;
+  try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}
+}
+$('ring').addEventListener('click',e=>{const g=e.target.closest('.pocket');if(g)change(+g.dataset.i,1)});
+$('ring').addEventListener('keydown',e=>{const g=e.target.closest('.pocket');if(!g)return;const i=+g.dataset.i,by={Enter:1,' ':1,ArrowUp:1,ArrowDown:-1,Backspace:-1}[e.key];if(by){e.preventDefault();change(i,by);draw(i)}});
+$('add').onclick=()=>change(st.sel,1);$('take').onclick=()=>change(st.sel,-1);
+const sets={empty:Array(8).fill(0),light:[4,0,4,0,4,0,4,0],medium:Array(8).fill(8),full:Array(8).fill(MAX)};
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{st.p=[...sets[b.dataset.set]];draw()});
+$('pair').onchange=e=>{st.pair=e.target.checked;draw()};
+$('nut').value=st.nut;$('nut').oninput=e=>{const v=+e.target.value;if(v>=0.1&&v<=5){st.nut=v;draw()}};
+$('f').onsubmit=e=>{e.preventDefault();old=st.log;st.log=[...st.log.filter(t=>!t.s),{g:grams(),c:+$('ctrl').value,m:+$('comf').value,n:$('note').value.trim()}];$('note').value='';draw()};
+$('rows').onclick=e=>{const b=e.target.closest('[data-del]');if(b){old=st.log;st.log=st.log.filter((_,i)=>i!==+b.dataset.del);draw()}};
+$('clear').onclick=()=>{old=st.log;st.log=[];draw()};$('undo').onclick=()=>{st.log=old;old=null;draw()};
+window.claude?.hot?.snapshot?.(()=>({st,note:$('note').value,c:$('ctrl').value,m:$('comf').value}));
+const start=d=>{if(ok(d?.st)){st=d.st;$('note').value=d.note||'';$('ctrl').value=d.c;$('comf').value=d.m;$('nut').value=st.nut}draw()};
+draw();
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('video').forEach(v=>v.play().catch(()=>{}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);
+}
+</script>
+</body>
+</html>
